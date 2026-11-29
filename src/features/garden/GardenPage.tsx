@@ -513,17 +513,18 @@ export default function GardenPage() {
               </span>
             ))}
           </div>
-          <div className="space-y-3">
+          <div className="space-y-4 md:space-y-3">
             {SPECIES.map((s) => (
-              <div key={s.id} className="grid grid-cols-[6rem_repeat(5,minmax(0,1fr))] items-center gap-2 md:grid-cols-[8rem_repeat(5,minmax(0,1fr))]">
-                <span>
+              <div key={s.id} className="md:grid md:grid-cols-[8rem_repeat(5,minmax(0,1fr))] md:items-center md:gap-2">
+                <span className="mb-1.5 flex items-baseline gap-2 md:mb-0 md:block">
                   <span className="block text-sm font-medium">{s.name}</span>
                   <span className="block text-xs text-muted">{m(s.minutes)} of study</span>
                 </span>
+                <div className="-mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] md:contents [&::-webkit-scrollbar]:hidden">
                 {s.hues.map((h, t) => {
                   const n = book.get(`${s.id}:${t}`) ?? 0;
                   return (
-                    <span key={t} title={`${h.name} ${s.name} · ${RARITY[t]} · bloom in ${TIER_RULE[t]}${n ? ` · ${n} grown` : " · not found yet"}`} className="flex flex-col items-center rounded-2xl bg-surface-2/50 p-1.5 text-center">
+                    <span key={t} title={`${h.name} ${s.name} · ${RARITY[t]} · bloom in ${TIER_RULE[t]}${n ? ` · ${n} grown` : " · not found yet"}`} className="flex w-[6.5rem] shrink-0 snap-start flex-col items-center rounded-2xl bg-surface-2/50 p-2 text-center md:w-auto md:p-1.5">
                       <span className={cx("relative w-full max-w-24", !n && "opacity-40 grayscale")}>
                         <Thumb src={thumbs[`flower:${s.id}:${t}`]} size={48} className="!h-auto !w-full aspect-square" />
                         {n > 1 && <span className="absolute -right-1 -bottom-1 rounded-full bg-accent px-1 text-[9px] font-semibold text-accent-fg">{n}</span>}
@@ -534,6 +535,7 @@ export default function GardenPage() {
                     </span>
                   );
                 })}
+                </div>
               </div>
             ))}
           </div>

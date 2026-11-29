@@ -125,15 +125,16 @@ export default function HabitsPage() {
               <div className="flex items-center gap-2 border-b border-line px-4 py-3">
                 <h2 className="flex-1 font-semibold">Weekly tracker</h2>
                 <IconButton icon={ChevronLeft} label="Previous week" onClick={() => setWeekStart(addDays(weekStart, -7))} />
-                <button type="button" className="w-44 text-center text-sm hover:text-accent" onClick={() => setWeekStart(startOfWeek(new Date()))}>
+                <button type="button" className="text-center text-sm hover:text-accent md:w-44" onClick={() => setWeekStart(startOfWeek(new Date()))}>
                   {days[0].toLocaleDateString(undefined, { day: "numeric", month: "short" })} – {days[6].toLocaleDateString(undefined, { day: "numeric", month: "short" })}
                 </button>
                 <IconButton icon={ChevronRight} label="Next week" onClick={() => setWeekStart(addDays(weekStart, 7))} />
               </div>
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-sm md:min-w-0">
                 <thead className="text-xs text-muted">
                   <tr>
-                    <th className="px-4 py-2 text-left font-medium">Habit</th>
+                    <th className="sticky left-0 z-10 bg-surface-solid px-4 py-2 text-left font-medium md:static md:bg-transparent">Habit</th>
                     {days.map((d) => (
                       <th key={d.toISOString()} className={cx("w-14 py-2 font-medium", toDateStr(d) === t && "text-accent")}>
                         <div>{d.toLocaleDateString(undefined, { weekday: "short" })}</div>
@@ -154,7 +155,7 @@ export default function HabitsPage() {
                     const met = weekDone >= h.goal_per_week;
                     return (
                       <tr key={h.id}>
-                        <td className="px-4 py-2.5">
+                        <td className="sticky left-0 z-10 max-w-[9rem] bg-surface-solid px-4 py-2.5 md:static md:max-w-none md:bg-transparent">
                           <div className="flex items-center gap-2">
                             <span className="h-2.5 w-2.5 rounded-full" style={{ background: h.color }} />
                             <span className="font-medium">{h.name}</span>
@@ -207,6 +208,7 @@ export default function HabitsPage() {
                   })}
                 </tbody>
               </table>
+              </div>
             </Card>
 
             <Card className="overflow-hidden">

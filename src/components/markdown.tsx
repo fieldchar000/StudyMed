@@ -1,4 +1,5 @@
 import { useRef, useState, type ClipboardEvent, type ReactNode } from "react";
+import { isMobile } from "../lib/platform";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -127,7 +128,8 @@ export function MarkdownEditor({
   selectionActionLabel?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  const [mode, setMode] = useState<Mode>(defaultMode);
+  // Side-by-side write and preview is too narrow on a phone.
+  const [mode, setMode] = useState<Mode>(defaultMode === "split" && isMobile ? "write" : defaultMode);
 
   const wrap = (before: string, after = before, fallback = "text") => {
     const ta = ref.current;

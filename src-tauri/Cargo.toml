@@ -26,6 +26,11 @@ argon2 = "0.5"
 aes-gcm = "0.10"
 getrandom = "0.2"
 zeroize = "1"
+# Laptop <-> phone sync over the local network (src/sync).
+base64 = "0.22"
+spake2 = "0.4"
+tiny_http = "0.12"
+ureq = { version = "2", default-features = false }
 
 # Desktop only: start with Windows, one running copy, self-updates and restart.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

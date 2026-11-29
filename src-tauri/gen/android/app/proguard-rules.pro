@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# Self-update plugin (ApkUpdaterPlugin.kt): found and called by reflection.
+-keep class com.studymed.app.ApkUpdaterPlugin { *; }
+-keep class com.studymed.app.UrlArgs { *; }
+-keep class com.studymed.app.PathArgs { *; }
+-keep class com.studymed.app.InstallReceiver { *; }

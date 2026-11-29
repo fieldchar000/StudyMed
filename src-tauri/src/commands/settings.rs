@@ -5,6 +5,7 @@ use tauri::State;
 
 use crate::db::{schema_version, AppPaths, Db};
 use crate::error::AppResult;
+use crate::sync::{ops::Op, SyncState};
 
 #[tauri::command]
 pub fn settings_get_all(db: State<'_, Db>) -> AppResult<HashMap<String, Value>> {
@@ -20,14 +21,8 @@ pub fn settings_get_all(db: State<'_, Db>) -> AppResult<HashMap<String, Value>> 
 }
 
 #[tauri::command]
-pub fn settings_set(db: State<'_, Db>, key: String, value: Value) -> AppResult<()> {
-    let conn = db.conn()?;
-    conn.execute(
-        "INSERT INTO settings(key, value) VALUES (?1, ?2)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        rusqlite::params![key, serde_json::to_string(&value)?],
-    )?;
-    Ok(())
+pub fn settings_set(db: State<'_, Db>, sync: State<'_, SyncState>, key: String, value: Value) -> AppResult<()> {
+    sync.run(&db, Op::SettingsSet { key, value }).map(|_| ())
 }
 
 #[derive(serde::Serialize)]

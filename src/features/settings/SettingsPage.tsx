@@ -17,6 +17,7 @@ import { toast } from "../../stores/toast";
 import { VaultSettings } from "../secure/vault";
 import { normalizeScene, SCENES } from "../../components/backdrop";
 import { checkForUpdate, installNow, useUpdater } from "../../lib/updater";
+import { SyncSection } from "./SyncSection";
 
 function Section({ title, icon: Icon, children, desc }: { title: string; icon: typeof Bell; children: ReactNode; desc?: string }) {
   return (
@@ -283,7 +284,15 @@ function UpdatesSection() {
     off: "This copy doesn't update itself (test or development build).",
   };
   return (
-    <Section title="Updates" icon={RefreshCw} desc="StudyMed checks GitHub for new versions every few hours, downloads them, and restarts to install. Your data stays on this PC.">
+    <Section
+      title="Updates"
+      icon={RefreshCw}
+      desc={
+        isMobile
+          ? "StudyMed checks GitHub for new versions when it opens and every few hours, downloads them, and installs them. The first time, Android asks you to allow StudyMed to install apps. Your data stays on this phone."
+          : "StudyMed checks GitHub for new versions every few hours, downloads them, and restarts to install. Your data stays on this PC."
+      }
+    >
       <div className="flex flex-wrap items-center gap-3">
         <Button icon={RefreshCw} onClick={run} disabled={u.status === "checking" || u.status === "downloading" || u.status === "installing"}>
           Check for updates
@@ -302,14 +311,6 @@ function UpdatesSection() {
   );
 }
 
-function PhoneUpdates() {
-  const info = useAppInfo();
-  return (
-    <Section title="Updates" icon={RefreshCw} desc="The phone app doesn't update itself. To update, install the newer StudyMed APK from the GitHub releases page; your data stays.">
-      <p className="text-xs text-muted">Version {info.data?.version ?? ""}</p>
-    </Section>
-  );
-}
 
 function DataSection() {
   const info = useAppInfo();
@@ -346,7 +347,7 @@ function DataSection() {
     <Section
       title="Data & backup"
       icon={Database}
-      desc={`Everything lives on this ${isMobile ? "phone" : "PC"}. No cloud, no account. To move your data between your laptop and phone, save a backup on one and load it on the other.`}
+      desc={`Everything lives on this ${isMobile ? "phone" : "PC"}. No cloud, no account. A backup file is a complete copy you can keep somewhere safe.`}
     >
       {info.data && (
         <div className="space-y-2 text-sm">
@@ -411,12 +412,13 @@ export default function SettingsPage() {
           <FontPicker />
           <ScenePicker />
         </Section>
+        <SyncSection />
         <Notifications />
         {!isMobile && <BackgroundSection />}
         <Section title="Security" icon={Lock} desc="Your master password encrypts the Password vault and locked notes.">
           <VaultSettings />
         </Section>
-        {isMobile ? <PhoneUpdates /> : <UpdatesSection />}
+        <UpdatesSection />
         <DataSection />
       </Page>
     </>

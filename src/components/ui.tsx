@@ -182,14 +182,14 @@ export function Modal({
   useEscape(open, onClose);
   if (!open) return null;
   return createPortal(
-    <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/20 p-6 pt-[8vh] backdrop-blur-[3px]" onMouseDown={onClose}>
+    <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/20 p-2 pt-[5vh] backdrop-blur-[3px] md:p-6 md:pt-[8vh]" onMouseDown={onClose}>
       <div className={cx("glass anim-pop w-full overflow-hidden rounded-[22px] bg-surface-solid", width)} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal>
-        <div className="flex items-center justify-between bg-gradient-to-br from-accent-soft to-transparent px-7 pt-7 pb-6">
+        <div className="flex items-center justify-between bg-gradient-to-br from-accent-soft to-transparent px-5 pt-5 pb-4 md:px-7 md:pt-7 md:pb-6">
           <h2 className="font-display text-xl font-semibold">{title}</h2>
           <IconButton icon={X} label="Close" onClick={onClose} />
         </div>
-        <div className="max-h-[66vh] overflow-y-auto px-7 py-3 [&_input:not([type=checkbox]):not([type=color])]:rounded-2xl [&_select]:rounded-2xl [&_textarea]:rounded-2xl">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-2 px-6 pt-3 pb-5">{footer}</div>}
+        <div className="max-h-[72vh] overflow-y-auto px-4 py-3 md:max-h-[66vh] md:px-7 [&_input:not([type=checkbox]):not([type=color])]:rounded-2xl [&_select]:rounded-2xl [&_textarea]:rounded-2xl">{children}</div>
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 px-4 pt-3 pb-5 md:px-6">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -375,7 +375,7 @@ export function PageHeader({
             <Icon size={19} strokeWidth={1.75} />
           </div>
         )}
-        <div className="min-w-0 flex-1">
+        <div className="w-full min-w-0 md:w-auto md:flex-1">
           <p className="eyebrow">{section}</p>
           <h1 className="truncate text-[22px] leading-tight tracking-tight md:text-[25px]">{title}</h1>
           {subtitle && <p className="text-sm text-muted md:truncate">{subtitle}</p>}

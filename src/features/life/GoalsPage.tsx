@@ -235,7 +235,7 @@ export default function GoalsPage() {
         {daily.length > 0 && (
           <Card className="p-5">
             <h2 className="font-display mb-3 text-xl">Every day</h2>
-            <div className="grid grid-cols-[minmax(160px,1fr)_repeat(7,48px)_64px] items-center gap-y-2 text-sm">
+            <div className="grid grid-cols-[minmax(0,1fr)_repeat(7,1.9rem)_2.4rem] items-center gap-y-2 text-sm md:grid-cols-[minmax(160px,1fr)_repeat(7,48px)_64px]">
               <span />
               {days.map((d, i) => (
                 <span key={d} className={cx("text-center text-[11px]", d === t ? "font-semibold text-accent" : "text-muted")}>

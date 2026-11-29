@@ -582,3 +582,12 @@ html.dark { --beat: #e2c47e; --gold: #f0c35a; }
 @media (prefers-reduced-motion: reduce) {
   .beat-pop, .beat-thump, .focus-heart, .focus-breathe, .focus-over, .garden-sway, .garden-grow, .garden-splash { animation: none; }
 }
+
+/* ---- Phone layout (components/layout.tsx → PhoneShell) ---------------------- */
+/* Grid children may shrink below their content's width, so a long title truncates
+   instead of pushing the whole page wider than the screen. */
+.phone .grid > * { min-width: 0; }
+/* The page's last block keeps clear of the bottom tabs' shadow. */
+.phone main > .anim-page > :last-child { padding-bottom: 1rem; }
+/* The slide-out menu sits over busy pages: keep it readable. */
+.drawer-solid > aside { background: color-mix(in srgb, var(--surface-solid) 94%, transparent); }

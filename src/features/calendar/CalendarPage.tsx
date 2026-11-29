@@ -37,7 +37,7 @@ import {
   countdown,
   fmtDateShort,
 } from "../../lib/dates";
-import { useNow } from "../../lib/hooks";
+import { useNarrow, useNow } from "../../lib/hooks";
 import { entityRoute } from "../../lib/nav";
 import { cx } from "../../lib/format";
 import { Button, IconButton, Segmented } from "../../components/ui";
@@ -468,9 +468,165 @@ function WeekView({
   );
 }
 
+/* ------------------------------------------------------------------ Phone */
+// Seven columns of time slots can't be read at phone width. Phones get a month of
+// dots with the chosen day listed below it, and a week as a list of days.
+
+function spansDay(it: Item, k: string) {
+  const s = dayKey(it.start_at);
+  const e = it.end_at ? dayKey(it.end_at) : s;
+  return s <= k && e >= k;
+}
+
+const byStart = (a: Item, b: Item) =>
+  Number(!!b.all_day || b.start_at.length <= 10) - Number(!!a.all_day || a.start_at.length <= 10) || a.start_at.localeCompare(b.start_at);
+
+function AgendaRow({ it, onOpen }: { it: Item; onOpen: (it: Item, e: RMouseEvent) => void }) {
+  const L = LAYER[it.layer];
+  const timed = it.start_at.length > 10 && !it.all_day;
+  return (
+    <button
+      type="button"
+      onClick={(e) => onOpen(it, e)}
+      className={cx("flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left", it.done && "opacity-60")}
+      style={{ background: `color-mix(in srgb, ${itemColor(it)} 14%, var(--surface-solid))` }}
+    >
+      <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: itemColor(it) }} />
+      <span className="w-[4.6rem] shrink-0 text-xs leading-tight whitespace-nowrap text-muted tabular-nums">
+        {timed ? (
+          <>
+            <span className="block font-semibold text-fg">{fmtTime(it.start_at)}</span>
+            {it.end_at && dayKey(it.end_at) === dayKey(it.start_at) && <span className="block">{fmtTime(it.end_at)}</span>}
+          </>
+        ) : (
+          "All day"
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={cx("block truncate text-sm font-medium", it.done && "line-through")}>{it.title}</span>
+        <span className="flex items-center gap-1 truncate text-xs text-muted">
+          {L && <L.icon size={11} className="shrink-0" style={{ color: itemColor(it) }} />}
+          {L?.label}
+          {it.location && <> · {it.location}</>}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function PhoneMonth({
+  anchor,
+  items,
+  day,
+  onPickDay,
+  onOpen,
+}: {
+  anchor: Date;
+  items: Item[];
+  day: Date;
+  onPickDay: (d: Date) => void;
+  onOpen: (it: Item, e: RMouseEvent) => void;
+}) {
+  const start = startOfWeek(startOfMonth(anchor));
+  const days = Array.from({ length: 42 }, (_, i) => addDays(start, i));
+  // Drop a last week that belongs wholly to the next month.
+  const shown = days[35].getMonth() !== anchor.getMonth() ? days.slice(0, 35) : days;
+  const today = new Date();
+  const k = toDateStr(day);
+  const list = items.filter((it) => spansDay(it, k)).sort(byStart);
+  return (
+    <div className="px-2 pb-4">
+      <div className="grid grid-cols-7 text-center text-[11px] font-medium text-muted">
+        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+          <div key={i} className="py-1.5">
+            {d}
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-y-1">
+        {shown.map((d) => {
+          const dk = toDateStr(d);
+          const dots = items.filter((it) => spansDay(it, dk));
+          const inMonth = d.getMonth() === anchor.getMonth();
+          const picked = dk === k;
+          return (
+            <button
+              type="button"
+              key={dk}
+              onClick={() => onPickDay(d)}
+              className={cx("flex h-12 flex-col items-center justify-start gap-1 rounded-xl pt-1", picked && "bg-accent-soft", !inMonth && "opacity-40")}
+            >
+              <span
+                className={cx(
+                  "flex h-6 w-6 items-center justify-center rounded-full text-[13px]",
+                  sameDay(d, today) ? "bg-accent font-semibold text-accent-fg" : picked ? "font-semibold text-accent" : "",
+                )}
+              >
+                {d.getDate()}
+              </span>
+              <span className="flex h-1.5 items-center gap-0.5">
+                {dots.slice(0, 4).map((it, i) => (
+                  <span key={i} className="h-1.5 w-1.5 rounded-full" style={{ background: itemColor(it) }} />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 border-t border-line pt-3">
+        <p className="mb-2 px-1 text-sm font-semibold">{day.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p>
+        {list.length ? (
+          <div className="space-y-1.5">
+            {list.map((it, i) => (
+              <AgendaRow key={`${it.source_type}-${it.source_id}-${i}`} it={it} onOpen={onOpen} />
+            ))}
+          </div>
+        ) : (
+          <p className="px-1 py-4 text-sm text-muted">Nothing on this day.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PhoneWeek({ anchor, items, onOpen }: { anchor: Date; items: Item[]; onOpen: (it: Item, e: RMouseEvent) => void }) {
+  const now = useNow();
+  const start = startOfWeek(anchor);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  return (
+    <div className="space-y-3 px-2 pb-4">
+      {days.map((d) => {
+        const k = toDateStr(d);
+        const list = items.filter((it) => spansDay(it, k)).sort(byStart);
+        const isToday = sameDay(d, now);
+        return (
+          <section key={k}>
+            <div className="mb-1.5 flex items-baseline gap-2 px-1">
+              <span className={cx("text-sm font-semibold", isToday && "text-accent")}>{d.toLocaleDateString(undefined, { weekday: "long" })}</span>
+              <span className="text-xs text-muted">{d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+              {isToday && <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-fg">Today</span>}
+            </div>
+            {list.length ? (
+              <div className="space-y-1.5">
+                {list.map((it, i) => (
+                  <AgendaRow key={`${it.source_type}-${it.source_id}-${i}`} it={it} onOpen={onOpen} />
+                ))}
+              </div>
+            ) : (
+              <p className="px-1 text-xs text-muted">Free</p>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ Page */
 export default function CalendarPage() {
   const nav = useNavigate();
+  const narrow = useNarrow();
+  const [picked, setPicked] = useState(() => new Date());
   const [zoom, setZoom] = useSetting<number>("calendar.zoom", 0.4); // <0.5 month, >=0.5 week
   const [z, setZ] = useState(zoom);
   const [params, setParams] = useSearchParams();
@@ -560,6 +716,81 @@ export default function CalendarPage() {
             ? `${s.getDate()} – ${e.getDate()} ${fmtMonth(e)}`
             : `${s.toLocaleDateString(undefined, { day: "numeric", month: "short" })} – ${e.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
         })();
+
+  const openItem = (item: Item, e: RMouseEvent) => setOpen({ item, x: e.clientX, y: e.clientY });
+
+  if (narrow) {
+    return (
+      <div className="flex h-full flex-col">
+        <header className="shrink-0 px-3 pt-3 pb-2">
+          <div className="flex items-center gap-1">
+            <h1 className="min-w-0 flex-1 truncate text-lg font-semibold tracking-tight">{title}</h1>
+            <IconButton icon={ChevronLeft} label="Previous" onClick={() => step(-1)} />
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setAnchor(new Date());
+                setPicked(new Date());
+              }}
+            >
+              Today
+            </Button>
+            <IconButton icon={ChevronRight} label="Next" onClick={() => step(1)} />
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            <Segmented
+              value={mode}
+              onChange={(m) => updateZoom(m === "month" ? 0.3 : 0.7)}
+              options={[
+                { value: "month", label: "Month" },
+                { value: "week", label: "Week" },
+              ]}
+            />
+            <Button variant="primary" size="sm" icon={Plus} className="ml-auto" onClick={() => nav("/events?new=1")}>
+              Event
+            </Button>
+          </div>
+          <div className="-mx-3 mt-2 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {LAYERS.map((l) => {
+              const on = layersOn[l.id] !== false;
+              return (
+                <button
+                  type="button"
+                  key={l.id}
+                  onClick={() => setLayersOn({ ...layersOn, [l.id]: !on })}
+                  className={cx(
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
+                    on ? "border-transparent" : "border-line text-muted opacity-60",
+                  )}
+                  style={on ? { background: `${l.color}1f`, color: l.color } : undefined}
+                  aria-pressed={on}
+                >
+                  <l.icon size={13} />
+                  {l.label}
+                  {counts[l.id] ? <span className="opacity-70">{counts[l.id]}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {mode === "month" ? (
+            <PhoneMonth
+              anchor={anchor}
+              items={items}
+              day={picked.getMonth() === anchor.getMonth() && picked.getFullYear() === anchor.getFullYear() ? picked : startOfMonth(anchor)}
+              onPickDay={setPicked}
+              onOpen={openItem}
+            />
+          ) : (
+            <PhoneWeek anchor={anchor} items={items} onOpen={openItem} />
+          )}
+        </div>
+        {open && <ItemPopover item={open.item} anchor={{ x: open.x, y: open.y }} onClose={() => setOpen(null)} />}
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full flex-col">

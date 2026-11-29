@@ -1,12 +1,14 @@
 use chrono::NaiveDateTime;
 use rusqlite::{params, types::Value as SqlValue};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::commands::crud::{query_json, Row};
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
 use crate::scheduler::{self, REMINDERS_CHANGED};
+use crate::sync::{ops::Op, SyncState};
+use rusqlite::Connection;
 
 fn normalize(at: &str) -> AppResult<String> {
     let parsed = NaiveDateTime::parse_from_str(at, "%Y-%m-%dT%H:%M")
@@ -15,7 +17,7 @@ fn normalize(at: &str) -> AppResult<String> {
     Ok(parsed.format("%Y-%m-%dT%H:%M").to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReminderInput {
     remind_at: String,
@@ -51,14 +53,20 @@ pub fn reminders_for(db: State<'_, Db>, entity_type: String, entity_id: i64) -> 
 pub fn reminders_sync(
     app: AppHandle,
     db: State<'_, Db>,
+    sync: State<'_, SyncState>,
     entity_type: String,
     entity_id: i64,
     items: Vec<ReminderInput>,
 ) -> AppResult<()> {
+    sync.run(&db, Op::RemindersSync { entity_type, entity_id, items })?;
+    let _ = app.emit(REMINDERS_CHANGED, ());
+    Ok(())
+}
+
+pub fn sync_for(conn: &Connection, entity_type: &str, entity_id: i64, items: &[ReminderInput]) -> AppResult<()> {
     let now = scheduler::now_local();
     {
-        let mut conn = db.conn()?;
-        let tx = conn.transaction()?;
+        let tx = conn;
         tx.execute(
             "DELETE FROM reminders WHERE entity_type=?1 AND entity_id=?2 AND fired_at IS NULL",
             params![entity_type, entity_id],
@@ -73,43 +81,37 @@ pub fn reminders_sync(
                 params![entity_type, entity_id, at, it.title, it.body],
             )?;
         }
-        tx.commit()?;
     }
-    let _ = app.emit(REMINDERS_CHANGED, ());
     Ok(())
 }
 
 /// A standalone reminder (Settings → "Remind me").
 #[tauri::command]
-pub fn reminder_create(app: AppHandle, db: State<'_, Db>, input: ReminderInput) -> AppResult<()> {
+pub fn reminder_create(app: AppHandle, db: State<'_, Db>, sync: State<'_, SyncState>, input: ReminderInput) -> AppResult<()> {
+    sync.run(&db, Op::ReminderCreate { input })?;
+    let _ = app.emit(REMINDERS_CHANGED, ());
+    Ok(())
+}
+
+pub fn create(conn: &Connection, input: &ReminderInput) -> AppResult<()> {
     let at = normalize(&input.remind_at)?;
-    {
-        let conn = db.conn()?;
-        conn.execute(
-            "INSERT INTO reminders(entity_type, entity_id, remind_at, title, body) VALUES ('manual',0,?1,?2,?3)",
-            params![at, input.title, input.body],
-        )?;
-    }
+    conn.execute(
+        "INSERT INTO reminders(entity_type, entity_id, remind_at, title, body) VALUES ('manual',0,?1,?2,?3)",
+        params![at, input.title, input.body],
+    )?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn reminder_delete(app: AppHandle, db: State<'_, Db>, sync: State<'_, SyncState>, id: i64) -> AppResult<()> {
+    sync.run(&db, Op::ReminderDelete { id })?;
     let _ = app.emit(REMINDERS_CHANGED, ());
     Ok(())
 }
 
 #[tauri::command]
-pub fn reminder_delete(app: AppHandle, db: State<'_, Db>, id: i64) -> AppResult<()> {
-    {
-        let conn = db.conn()?;
-        conn.execute("DELETE FROM reminders WHERE id = ?1", [id])?;
-    }
-    let _ = app.emit(REMINDERS_CHANGED, ());
-    Ok(())
-}
-
-#[tauri::command]
-pub fn reminders_clear_fired(app: AppHandle, db: State<'_, Db>) -> AppResult<()> {
-    {
-        let conn = db.conn()?;
-        conn.execute("DELETE FROM reminders WHERE fired_at IS NOT NULL", [])?;
-    }
+pub fn reminders_clear_fired(app: AppHandle, db: State<'_, Db>, sync: State<'_, SyncState>) -> AppResult<()> {
+    sync.run(&db, Op::RemindersClearFired)?;
     let _ = app.emit(REMINDERS_CHANGED, ());
     Ok(())
 }

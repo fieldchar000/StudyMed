@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FileText, Plus, Layers, Check, Loader2, Repeat2 } from "lucide-react";
+import { FileText, Plus, Layers, Check, Loader2, Repeat2, ChevronLeft } from "lucide-react";
 import { db, type Row } from "../../lib/api";
 import { useMutate, useRow, useRows } from "../../lib/hooks";
 import { fmtDateTime } from "../../lib/dates";
@@ -191,8 +191,8 @@ function NoteEditor({ note, onDeleted }: { note: Row; onDeleted: () => void }) {
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-8 py-6">
-      <div className="mb-3 flex items-center gap-2 text-xs text-muted">
+    <div className="mx-auto max-w-4xl px-4 py-4 md:px-8 md:py-6">
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted">
         <ModuleChip module={byId.get(v.module_id)} />
         <span>Edited {fmtDateTime(note.updated_at?.replace(" ", "T"))}</span>
         <span className="ml-auto inline-flex items-center gap-1">
@@ -228,14 +228,14 @@ function NoteEditor({ note, onDeleted }: { note: Row; onDeleted: () => void }) {
         placeholder="Note title"
         className="mb-3 w-full bg-transparent text-xl font-semibold tracking-tight outline-none"
       />
-      <div className="mb-4 grid grid-cols-[2fr_100px_2fr] gap-3">
+      <div className="mb-4 grid grid-cols-[1fr_5rem] gap-3 md:grid-cols-[2fr_100px_2fr]">
         <Field label="Module">
           <Select value={v.module_id} onChange={(e) => change("module_id", Number(e.target.value))} options={options} />
         </Field>
         <Field label="Week">
           <Input type="number" value={v.week ?? ""} onChange={(e) => change("week", e.target.value)} />
         </Field>
-        <Field label="Topic">
+        <Field label="Topic" className="col-span-2 md:col-span-1">
           <Input value={v.topic ?? ""} onChange={(e) => change("topic", e.target.value)} placeholder="e.g. Cardiac cycle" />
         </Field>
       </div>
@@ -247,7 +247,7 @@ function NoteEditor({ note, onDeleted }: { note: Row; onDeleted: () => void }) {
         onSelectionAction={(s) => setExcerpt(s)}
         selectionActionLabel="Flashcard from selection"
       />
-      <div className="mt-5 grid grid-cols-2 gap-4">
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
         <Field label="Linked exams">
           <MultiSelect
             options={exams.map((e) => ({ value: e.id, label: e.name }))}
@@ -324,7 +324,7 @@ export default function NotesPage() {
 
   return (
     <div className="flex h-full gap-3">
-      <div className="glass flex w-80 shrink-0 flex-col rounded-[18px]">
+      <div className={cx("glass w-full shrink-0 flex-col rounded-[18px] md:flex md:w-80", selectedId != null ? "hidden" : "flex")}>
         <div className="space-y-2 border-b border-line p-3">
           <div className="flex items-center gap-2">
             <FileText size={16} className="text-accent" />
@@ -360,7 +360,10 @@ export default function NotesPage() {
           />
         </div>
       </div>
-      <div className="glass min-w-0 flex-1 overflow-y-auto rounded-[18px]">
+      <div className={cx("glass min-w-0 flex-1 overflow-y-auto rounded-[18px] md:block", selectedId == null && "hidden")}>
+        <button type="button" onClick={() => setParams({})} className="flex items-center gap-1 px-3 pt-3 text-sm text-accent md:hidden">
+          <ChevronLeft size={16} /> All notes
+        </button>
         {selected.data ? (
           <NoteEditor key={selected.data.id} note={selected.data} onDeleted={() => setParams({})} />
         ) : (

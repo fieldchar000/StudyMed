@@ -74,7 +74,7 @@ pub fn schedule(s: &CardState, rating: i64, scheduler: &str, ladder: &[i64]) -> 
     n
 }
 
-fn review(conn: &Connection, card_id: i64, rating: i64) -> AppResult<Row> {
+pub fn review(conn: &Connection, card_id: i64, rating: i64) -> AppResult<Row> {
     if !(1..=4).contains(&rating) {
         return Err(AppError::msg("rating must be 1-4"));
     }
@@ -110,9 +110,11 @@ fn review(conn: &Connection, card_id: i64, rating: i64) -> AppResult<Row> {
 }
 
 #[tauri::command]
-pub fn srs_review(db: State<'_, Db>, card_id: i64, rating: i64) -> AppResult<Row> {
-    let conn = db.conn()?;
-    review(&conn, card_id, rating)
+pub fn srs_review(db: State<'_, Db>, sync: State<'_, crate::sync::SyncState>, card_id: i64, rating: i64) -> AppResult<Row> {
+    match sync.run(&db, crate::sync::ops::Op::SrsReview { card_id, rating })? {
+        serde_json::Value::Object(m) => Ok(m),
+        _ => Err(AppError::msg("card not found")),
+    }
 }
 
 /// Preview the next interval for each rating (shown on the rating buttons).

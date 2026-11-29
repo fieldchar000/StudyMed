@@ -1,9 +1,9 @@
 ﻿// A paper journal: date page on the left, writing page on the right.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
-import { NotebookPen, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Check, Loader2 } from "lucide-react";
+import { NotebookPen, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, Check, Loader2, List, PenLine } from "lucide-react";
 import { db, type Row } from "../../lib/api";
-import { useMutate, useRows } from "../../lib/hooks";
+import { useMutate, useNarrow, useRows } from "../../lib/hooks";
 import { addDays, addMonths, parse, startOfMonth, startOfWeek, toDateStr, today, weekdayLong, fmtMonth } from "../../lib/dates";
 import { cx } from "../../lib/format";
 import { useSetting } from "../../stores/ui";
@@ -102,6 +102,7 @@ function Book({
   onPaper,
   defaultFormat,
   onFormat,
+  compact = false,
 }: {
   date: string;
   entry: Row | undefined;
@@ -109,6 +110,8 @@ function Book({
   onPaper: (p: string) => void;
   defaultFormat: "free" | "gibbs";
   onFormat: (f: "free" | "gibbs") => void;
+  /** Phones: one column, a small date and no keyboard popping up on open. */
+  compact?: boolean;
 }) {
   const mutate = useMutate();
   const blank: Draft = { title: "", body: "", mood: null, grateful: "", paper: defaultPaper, format: defaultFormat, gibbs: {} };
@@ -197,18 +200,33 @@ function Book({
   const lined: CSSProperties = { ...serif, lineHeight: `${LINE}px`, backgroundImage: paper.pattern, backgroundSize: paper.size, backgroundAttachment: "local" };
 
   return (
-    <div className="anim-page mx-auto flex min-h-full max-w-6xl flex-col p-5 lg:flex-row">
+    <div className={cx("anim-page mx-auto flex min-h-full max-w-6xl flex-col", compact ? "p-2" : "p-5 lg:flex-row")}>
       <div
-        className="flex shrink-0 flex-col gap-5 rounded-t-[26px] p-7 shadow-xl lg:w-[300px] lg:rounded-l-[26px] lg:rounded-tr-none"
+        className={cx(
+          "flex shrink-0 flex-col rounded-t-[26px] shadow-xl",
+          compact ? "gap-4 p-4" : "gap-5 p-7 lg:w-[300px] lg:rounded-l-[26px] lg:rounded-tr-none",
+        )}
         style={{ color: INK, background: `linear-gradient(165deg, ${mood?.color ?? "#f4cddb"}, ${paper.page} 78%)` }}
       >
-        <div className="text-center">
-          <p className="text-[11px] tracking-[0.25em] uppercase opacity-70">{weekdayLong(d)}</p>
-          <p className="font-display text-[104px] leading-none">{d.getDate()}</p>
-          <p className="text-xl italic" style={serif}>
-            {fmtMonth(d)}
-          </p>
-        </div>
+        {compact ? (
+          <div className="flex items-end gap-3">
+            <p className="font-display text-[52px] leading-none">{d.getDate()}</p>
+            <div className="pb-1">
+              <p className="text-[11px] tracking-[0.2em] uppercase opacity-70">{weekdayLong(d)}</p>
+              <p className="text-lg italic leading-tight" style={serif}>
+                {fmtMonth(d)}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="text-center">
+            <p className="text-[11px] tracking-[0.25em] uppercase opacity-70">{weekdayLong(d)}</p>
+            <p className="font-display text-[104px] leading-none">{d.getDate()}</p>
+            <p className="text-xl italic" style={serif}>
+              {fmtMonth(d)}
+            </p>
+          </div>
+        )}
         <div>
           <p className="mb-2 text-[11px] tracking-widest uppercase opacity-60">Today I felt</p>
           <div className="flex flex-wrap gap-1.5">
@@ -233,7 +251,7 @@ function Book({
             value={v.grateful}
             onChange={(e) => change({ grateful: e.target.value })}
             placeholder="three small things…"
-            className="h-24 w-full resize-none rounded-2xl bg-white/40 px-3 py-2 text-lg italic outline-none placeholder:opacity-50"
+            className={cx("w-full resize-none rounded-2xl bg-white/40 px-3 py-2 text-lg italic outline-none placeholder:opacity-50", compact ? "h-16" : "h-24")}
             style={serif}
           />
         </div>
@@ -243,7 +261,8 @@ function Book({
             <Connections type="journal_entries" id={id} />
           </div>
         )}
-        <div className="mt-auto flex flex-wrap justify-center gap-1.5">
+        <div className={cx("mt-auto flex flex-wrap gap-1.5", compact ? "items-center" : "justify-center")}>
+          {compact && <span className="mr-1 text-[11px] tracking-widest uppercase opacity-60">Paper</span>}
           {PAPERS.map((p) => (
             <button
               type="button"
@@ -262,16 +281,19 @@ function Book({
       </div>
 
       <div
-        className="relative flex min-w-0 flex-1 flex-col rounded-b-[26px] px-8 pt-7 pb-6 shadow-xl lg:rounded-r-[26px] lg:rounded-bl-none lg:pl-12"
+        className={cx(
+          "relative flex min-w-0 flex-1 flex-col rounded-b-[26px] shadow-xl",
+          compact ? "px-4 pt-4 pb-5" : "px-8 pt-7 pb-6 lg:rounded-r-[26px] lg:rounded-bl-none lg:pl-12",
+        )}
         style={{ color: INK, backgroundColor: paper.page }}
       >
-        <span className="pointer-events-none absolute inset-y-0 left-0 hidden w-10 bg-gradient-to-r from-black/15 to-transparent lg:block" />
-        <div className="flex h-8 items-center gap-2 text-xs">
+        {!compact && <span className="pointer-events-none absolute inset-y-0 left-0 hidden w-10 bg-gradient-to-r from-black/15 to-transparent lg:block" />}
+        <div className="flex min-h-8 flex-wrap items-center gap-2 text-xs">
           <div className="inline-flex rounded-full p-0.5" style={{ background: "rgba(64,50,47,.08)" }}>
             {(
               [
-                ["free", "Free writing"],
-                ["gibbs", "Gibbs reflection"],
+                ["free", compact ? "Free" : "Free writing"],
+                ["gibbs", compact ? "Gibbs" : "Gibbs reflection"],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -304,12 +326,12 @@ function Book({
         {v.format === "free" ? (
           <textarea
             value={v.body}
-            autoFocus
+            autoFocus={!compact}
             onChange={(e) => change({ body: e.target.value })}
             onBlur={() => timer.current && persist()}
             placeholder="Dear diary…"
             spellCheck
-            className="min-h-[58vh] w-full flex-1 resize-none bg-transparent text-[21px] outline-none placeholder:opacity-35"
+            className={cx("w-full flex-1 resize-none bg-transparent outline-none placeholder:opacity-35", compact ? "min-h-[50vh] text-[19px]" : "min-h-[58vh] text-[21px]")}
             style={lined}
           />
         ) : (
@@ -343,7 +365,7 @@ function Book({
                 <textarea
                   id={`gibbs-${x.id}`}
                   value={v.gibbs[x.id] ?? ""}
-                  autoFocus={i === 0 && !filled}
+                  autoFocus={!compact && i === 0 && !filled}
                   onChange={(e) => change({ gibbs: { ...latest.current.gibbs, [x.id]: e.target.value } })}
                   onBlur={() => timer.current && persist()}
                   spellCheck
@@ -364,7 +386,8 @@ export default function JournalPage() {
   const [params, setParams] = useSearchParams();
   const { rows, isSuccess } = useRows("journal_entries", undefined, "entry_date desc");
   const [date, setDate] = useState(today());
-  const [drawer, setDrawer] = useState(true);
+  const narrow = useNarrow();
+  const [drawer, setDrawer] = useState(!narrow);
   const [search, setSearch] = useState("");
   const [paper, setPaper] = useSetting<string>("journal.paper", "lined");
   const [format, setFormat] = useSetting<"free" | "gibbs">("journal.format", "free");
@@ -385,6 +408,78 @@ export default function JournalPage() {
     if (id || params.get("today")) setParams({}, { replace: true });
   }, [params, setParams]);
 
+  const entriesList = (
+    <>
+      <MiniCalendar
+        value={date}
+        onPick={(d) => {
+          setDate(d);
+          if (narrow) setDrawer(false);
+        }}
+        marked={marked}
+      />
+      <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search entries…" className="h-8" />
+      <LinkedSections
+        type="journal_entries"
+        rows={listed}
+        kinds={["people", "events", "moments"]}
+        grid="space-y-1"
+        empty={<p className="p-3 text-center text-sm text-muted">No pages yet.</p>}
+        render={(r) => (
+          <button
+            type="button"
+            onClick={() => {
+              setDate(r.entry_date);
+              if (narrow) setDrawer(false);
+            }}
+            className={cx("flex w-full items-center gap-2.5 rounded-2xl px-2.5 py-2 text-left", r.entry_date === date ? "bg-accent-soft" : "hover:bg-surface-2")}
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm" style={{ background: marked.get(r.entry_date) ?? "#f4cddb", color: INK }}>
+              {Number(String(r.entry_date).slice(8))}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm">{r.title || (r.format === "gibbs" ? parseGibbs(r.gibbs_json).description : r.body_md)?.slice(0, 60) || "Untitled"}</span>
+              <span className="block text-[11px] text-muted">
+                {fmtMonth(parse(r.entry_date)!)}
+                {r.format === "gibbs" && " · Gibbs reflection"}
+              </span>
+            </span>
+          </button>
+        )}
+      />
+    </>
+  );
+
+  if (narrow) {
+    return (
+      <div className="flex h-full flex-col">
+        <div className="flex shrink-0 items-center gap-2 px-3 pt-3 pb-2">
+          <NotebookPen size={16} className="text-accent" />
+          <h1 className="flex-1 text-lg font-semibold">Journal</h1>
+          <Button
+            size="sm"
+            onClick={() => {
+              setDate(today());
+              setDrawer(false);
+            }}
+          >
+            Today
+          </Button>
+          <Button size="sm" variant={drawer ? "primary" : "ghost"} icon={drawer ? PenLine : List} onClick={() => setDrawer(!drawer)}>
+            {drawer ? "Write" : "Entries"}
+          </Button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {drawer ? (
+            <div className="space-y-3 px-3 pb-4">{entriesList}</div>
+          ) : (
+            isSuccess && <Book key={date} date={date} entry={entry} defaultPaper={paper} onPaper={setPaper} defaultFormat={format} onFormat={setFormat} compact />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full gap-3">
       {drawer && (
@@ -397,35 +492,7 @@ export default function JournalPage() {
             </Button>
             <IconButton icon={PanelLeftClose} label="Hide entries" onClick={() => setDrawer(false)} />
           </div>
-          <div className="space-y-3 p-3 pt-0">
-            <MiniCalendar value={date} onPick={setDate} marked={marked} />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search entries…" className="h-8" />
-            <LinkedSections
-              type="journal_entries"
-              rows={listed}
-              kinds={["people", "events", "moments"]}
-              grid="space-y-1"
-              empty={<p className="p-3 text-center text-sm text-muted">No pages yet.</p>}
-              render={(r) => (
-                <button
-                  type="button"
-                  onClick={() => setDate(r.entry_date)}
-                  className={cx("flex w-full items-center gap-2.5 rounded-2xl px-2.5 py-2 text-left", r.entry_date === date ? "bg-accent-soft" : "hover:bg-surface-2")}
-                >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm" style={{ background: marked.get(r.entry_date) ?? "#f4cddb", color: INK }}>
-                    {Number(String(r.entry_date).slice(8))}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm">{r.title || (r.format === "gibbs" ? parseGibbs(r.gibbs_json).description : r.body_md)?.slice(0, 60) || "Untitled"}</span>
-                    <span className="block text-[11px] text-muted">
-                      {fmtMonth(parse(r.entry_date)!)}
-                      {r.format === "gibbs" && " · Gibbs reflection"}
-                    </span>
-                  </span>
-                </button>
-              )}
-            />
-          </div>
+          <div className="space-y-3 p-3 pt-0">{entriesList}</div>
         </aside>
       )}
       <div className="relative min-w-0 flex-1 overflow-y-auto">

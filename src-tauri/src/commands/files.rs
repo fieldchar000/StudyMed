@@ -41,11 +41,15 @@ fn target(paths: &AppPaths, subdir: &str, name: &str) -> AppResult<(PathBuf, Str
 
 /// Resolve a stored relative path safely inside the data dir.
 pub fn resolve(paths: &AppPaths, rel: &str) -> AppResult<PathBuf> {
+    resolve_in(&paths.data_dir, rel)
+}
+
+pub fn resolve_in(data_dir: &Path, rel: &str) -> AppResult<PathBuf> {
     let p = Path::new(rel);
-    if p.components().any(|c| !matches!(c, Component::Normal(_))) {
+    if rel.is_empty() || p.components().any(|c| !matches!(c, Component::Normal(_))) {
         return Err(AppError::msg("invalid stored path"));
     }
-    Ok(paths.data_dir.join(p))
+    Ok(data_dir.join(p))
 }
 
 /// Copy a file the user picked into app storage.
@@ -76,12 +80,9 @@ pub fn file_save_bytes(paths: State<'_, AppPaths>, request: Request<'_>) -> AppR
 }
 
 #[tauri::command]
-pub fn file_delete(paths: State<'_, AppPaths>, rel: String) -> AppResult<()> {
-    let p = resolve(&paths, &rel)?;
-    if p.is_file() {
-        std::fs::remove_file(p)?;
-    }
-    Ok(())
+pub fn file_delete(db: State<'_, Db>, sync: State<'_, crate::sync::SyncState>, paths: State<'_, AppPaths>, rel: String) -> AppResult<()> {
+    resolve(&paths, &rel)?;
+    sync.run(&db, crate::sync::ops::Op::FileDelete { rel }).map(|_| ())
 }
 
 /// Write a text export to a path the user chose in a Save dialog.
@@ -121,7 +122,10 @@ pub fn backup_bytes(db: State<'_, Db>, paths: State<'_, AppPaths>) -> AppResult<
 /// snapshotted into `backups/` first, and an older backup is upgraded to this
 /// version's schema. Returns the backup's schema version.
 #[tauri::command]
-pub fn backup_restore(db: State<'_, Db>, paths: State<'_, AppPaths>, request: Request<'_>) -> AppResult<i64> {
+pub fn backup_restore(db: State<'_, Db>, sync: State<'_, crate::sync::SyncState>, paths: State<'_, AppPaths>, request: Request<'_>) -> AppResult<i64> {
+    if sync.role == crate::sync::Role::Phone && sync.phone.is_paired() {
+        return Err(AppError::msg("This phone syncs with the laptop. Load the backup on the laptop instead (or disconnect sync first)."));
+    }
     // Desktop sends raw bytes; the phone's IPC sends them as a JSON list of numbers.
     let owned: Vec<u8>;
     let bytes: &[u8] = match request.body() {
@@ -161,5 +165,6 @@ pub fn backup_restore(db: State<'_, Db>, paths: State<'_, AppPaths>, request: Re
         Ok(version)
     })();
     let _ = std::fs::remove_file(&tmp);
+    sync.bump();
     result
 }

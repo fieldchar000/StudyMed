@@ -220,7 +220,7 @@ export default function HomePage() {
             ["Learned something", "/academics/flashcards?new=1"],
           ].map(([label, to], i) => (
             <span key={label} className="flex items-center">
-              {i > 0 && <span className="mx-1 h-3 w-px bg-line" />}
+              {i > 0 && <span className="mx-1 hidden h-3 w-px bg-line md:block" />}
               <Link to={to} className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-medium text-fg/80 hover:bg-surface-2 hover:text-accent">
                 <Plus size={12} strokeWidth={2.25} />
                 {label}

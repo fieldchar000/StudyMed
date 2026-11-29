@@ -97,3 +97,17 @@ export function useNow(ms = 60_000) {
   }, [ms]);
   return now;
 }
+
+/** True on phones and windows narrower than 768px (they get the phone layout). */
+const NARROW_QUERY = "(max-width: 767px)";
+export function useNarrow() {
+  const mobile = typeof navigator !== "undefined" && /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const [narrow, setNarrow] = useState(() => mobile || window.matchMedia(NARROW_QUERY).matches);
+  useEffect(() => {
+    const m = window.matchMedia(NARROW_QUERY);
+    const h = () => setNarrow(mobile || m.matches);
+    m.addEventListener("change", h);
+    return () => m.removeEventListener("change", h);
+  }, [mobile]);
+  return narrow;
+}

@@ -1,9 +1,11 @@
+mod apk;
 mod commands;
 mod crypto;
 mod db;
 mod error;
 mod recur;
 mod scheduler;
+mod sync;
 #[cfg(desktop)]
 mod tray;
 
@@ -35,6 +37,9 @@ pub fn run() {
                 }
             }
         });
+    // Phone only: installs newer APKs from GitHub releases.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(apk::plugin());
     builder
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
@@ -52,7 +57,10 @@ pub fn run() {
             app.manage(db);
             app.manage(db::AppPaths { data_dir, db_path });
             app.manage(crypto::Vault::default());
+            let role = if cfg!(mobile) { sync::Role::Phone } else { sync::Role::Hub };
+            app.manage(sync::SyncState::new(role, app.path().app_data_dir()?));
             scheduler::spawn(app.handle().clone());
+            sync::spawn(app.handle().clone());
             #[cfg(desktop)]
             {
                 tray::setup(app)?;
@@ -115,6 +123,16 @@ pub fn run() {
             vault::note_unlock,
             vault::wishlist_set_locked,
             vault::wishlist_items_list,
+            sync::commands::sync_info,
+            sync::commands::sync_pair_open,
+            sync::commands::sync_pair_close,
+            sync::commands::sync_forget,
+            sync::commands::sync_connect,
+            sync::commands::sync_now,
+            sync::commands::sync_disconnect,
+            apk::apk_update_check,
+            apk::apk_update_download,
+            apk::apk_update_install,
         ])
         .run(tauri::generate_context!())
         .expect("error while running StudyMed");

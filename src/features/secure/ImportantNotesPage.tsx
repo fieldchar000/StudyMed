@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { StickyNote, Plus, Pin, PinOff, Lock, LockOpen, FolderPlus, X, Check, Loader2, ShieldAlert } from "lucide-react";
+import { StickyNote, Plus, Pin, PinOff, Lock, LockOpen, FolderPlus, X, Check, Loader2, ShieldAlert, ChevronLeft } from "lucide-react";
 import { api, db, isVaultLocked, type Row } from "../../lib/api";
 import { useMutate, useRow, useRows } from "../../lib/hooks";
 import { fmtDateTime } from "../../lib/dates";
@@ -158,7 +158,7 @@ function NoteView({ note, folders, onDeleted }: { note: Row; folders: Row[]; onD
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-6">
+    <div className="mx-auto max-w-5xl px-4 py-4 md:px-8 md:py-6">
       <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted">
         <Select
           className="h-8 w-48 text-xs"
@@ -253,7 +253,7 @@ export default function ImportantNotesPage() {
 
   return (
     <div className="flex h-full gap-3">
-      <div className="glass flex w-80 shrink-0 flex-col rounded-[18px]">
+      <div className={cx("glass w-full shrink-0 flex-col rounded-[18px] md:flex md:w-80", selectedId != null ? "hidden" : "flex")}>
         <div className="space-y-2 border-b border-line p-3">
           <div className="flex items-center gap-2">
             <StickyNote size={16} className="text-accent" />
@@ -318,7 +318,10 @@ export default function ImportantNotesPage() {
           />
         </div>
       </div>
-      <div className="glass min-w-0 flex-1 overflow-y-auto rounded-[18px]">
+      <div className={cx("glass min-w-0 flex-1 overflow-y-auto rounded-[18px] md:block", selectedId == null && "hidden")}>
+        <button type="button" onClick={() => setSelectedId(null)} className="flex items-center gap-1 px-3 pt-3 text-sm text-accent md:hidden">
+          <ChevronLeft size={16} /> All notes
+        </button>
         {selected.data ? (
           <NoteView key={selected.data.id} note={selected.data} folders={folders} onDeleted={() => setSelectedId(null)} />
         ) : (

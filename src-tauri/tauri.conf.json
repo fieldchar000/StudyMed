@@ -58,7 +58,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI2RDAxRkFBN0YwQTU1MEYKUldRUFZRcC9xaC9RSmh4Z200azBiODQ5dU9uU3pUcDArZGZYVVd2YzJPaVEzQkhwNXNlRUdBNDEK",
       "endpoints": [
-        "https://github.com/ngjosien/StudyMed/releases/latest/download/latest.json"
+        "https://github.com/fieldchar000/StudyMed/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

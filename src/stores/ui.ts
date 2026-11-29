@@ -65,6 +65,8 @@ interface UIState {
   sidebarGroup: SidebarGroup;
   paletteOpen: boolean;
   settings: Record<string, unknown>;
+  /** Bumped when synced data renumbered something made on this device (the page reopens). */
+  syncGeneration?: number;
   setTheme(t: Theme): void;
   setPalette(p: Palette): void;
   toggleSidebar(): void;

@@ -7,7 +7,8 @@ import { api } from "../lib/api";
 import { allItems, ENTITY_LABEL, entityRoute, focusItem, gardenItem, groups, homeItem, routineItem, settingsItem, todosItem, topItems, type NavItem } from "../lib/nav";
 import { isMobile } from "../lib/platform";
 import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification";
-import { useDebounced, useReminderEvents } from "../lib/hooks";
+import { useSyncEvents } from "../features/settings/SyncSection";
+import { useDebounced, useNarrow, useReminderEvents } from "../lib/hooks";
 import { cx } from "../lib/format";
 import { SIDEBAR_MAX, SIDEBAR_MIN, useSetting, useUI, type SidebarGroup, type Theme } from "../stores/ui";
 import { useToasts } from "../stores/toast";
@@ -95,18 +96,6 @@ function GroupSwitcher({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-/** Phones and narrow windows get the phone layout: top bar, bottom tabs, slide-out menu. */
-const NARROW = "(max-width: 767px)";
-function useNarrow() {
-  const [narrow, setNarrow] = useState(() => isMobile || window.matchMedia(NARROW).matches);
-  useEffect(() => {
-    const m = window.matchMedia(NARROW);
-    const h = () => setNarrow(isMobile || m.matches);
-    m.addEventListener("change", h);
-    return () => m.removeEventListener("change", h);
-  }, []);
-  return narrow;
-}
 
 export function Sidebar({ drawer = false, onClose }: { drawer?: boolean; onClose?: () => void }) {
   const { sidebarCollapsed: storedCollapsed, toggleSidebar, sidebarWidth, setSidebarWidth, sidebarGroup, theme, setTheme, setPaletteOpen } = useUI();
@@ -336,7 +325,7 @@ export function CommandPalette() {
 }
 
 /** Counts down, then installs a downloaded update; StudyMed reopens by itself afterwards. */
-function UpdateBanner() {
+function UpdateBanner({ phone = false }: { phone?: boolean }) {
   const { status, version, postponed, set } = useUpdater();
   const [left, setLeft] = useState(RESTART_DELAY_S);
   const active = status === "ready" && !postponed;
@@ -351,13 +340,18 @@ function UpdateBanner() {
   }, [active, left]);
   if (!active && status !== "installing") return null;
   return (
-    <div className="glass anim-pop fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-4 rounded-full bg-surface-solid/90 py-2 pr-2 pl-5 text-sm">
+    <div
+      className={cx(
+        "glass anim-pop fixed left-1/2 z-[70] flex -translate-x-1/2 items-center rounded-full bg-surface-solid/90 py-2 pr-2 pl-5 text-sm",
+        phone ? "bottom-24 w-[calc(100%-1.5rem)] gap-2" : "bottom-5 gap-4",
+      )}
+    >
       <span>
         {status === "installing" ? (
           <>Installing StudyMed {version}…</>
         ) : (
           <>
-            StudyMed <strong>{version}</strong> is ready. Restarting in <span className="tabular">{left}s</span>
+            StudyMed <strong>{version}</strong> is ready. {phone ? "Updating" : "Restarting"} in <span className="tabular">{left}s</span>
           </>
         )}
       </span>
@@ -367,7 +361,7 @@ function UpdateBanner() {
             Not now
           </button>
           <button type="button" onClick={() => void installNow()} className="rounded-full bg-accent px-4 py-1.5 font-medium text-accent-fg">
-            Restart now
+            {phone ? "Update" : "Restart now"}
           </button>
         </span>
       )}
@@ -375,10 +369,10 @@ function UpdateBanner() {
   );
 }
 
-function Toasts() {
+function Toasts({ phone = false }: { phone?: boolean }) {
   const { toasts, dismiss } = useToasts();
   return (
-    <div className="pointer-events-none fixed right-5 bottom-5 z-[60] flex w-80 flex-col gap-2">
+    <div className={cx("pointer-events-none fixed z-[60] flex flex-col gap-2", phone ? "inset-x-3 bottom-24" : "right-5 bottom-5 w-80")}>
       {toasts.map((t) => (
         <div
           key={t.id}
@@ -402,6 +396,7 @@ function PhoneShell({ scene, motion }: { scene: ReturnType<typeof normalizeScene
   const location = useLocation();
   const setOpen = useUI((s) => s.setPaletteOpen);
   const [menu, setMenu] = useState(false);
+  const syncGeneration = useUI((s) => s.syncGeneration ?? 0);
   useEffect(() => setMenu(false), [location.pathname]);
   // Phones ask before an app may show notifications (reminders need them).
   useEffect(() => {
@@ -413,7 +408,7 @@ function PhoneShell({ scene, motion }: { scene: ReturnType<typeof normalizeScene
   return (
     <>
       <div className="app-backdrop">{scene !== "wash" && <SceneBackdrop scene={scene} still={motion === "still"} />}</div>
-      <div className="relative z-10 flex h-[100dvh] flex-col gap-2 overflow-hidden p-2 text-fg">
+      <div className="phone relative z-10 flex h-[100dvh] flex-col gap-2 overflow-hidden p-2 text-fg">
         <header className="glass flex shrink-0 items-center gap-2 rounded-2xl px-2 py-1.5">
           <button type="button" onClick={() => setMenu(true)} aria-label="Menu" className="rounded-xl p-2 text-muted active:bg-surface-2">
             <Menu size={20} />
@@ -426,7 +421,7 @@ function PhoneShell({ scene, motion }: { scene: ReturnType<typeof normalizeScene
           </button>
         </header>
         <main className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-[18px]">
-          <div key={location.pathname} className="anim-page min-h-full pb-4">
+          <div key={`${location.pathname}#${syncGeneration}`} className="anim-page h-full">
             <Outlet />
           </div>
         </main>
@@ -444,13 +439,14 @@ function PhoneShell({ scene, motion }: { scene: ReturnType<typeof normalizeScene
         </nav>
         {menu && (
           <div className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]" onClick={() => setMenu(false)}>
-            <div className="anim-drawer h-full w-[84vw] max-w-[330px] p-2" onClick={(e) => e.stopPropagation()}>
+            <div className="anim-drawer drawer-solid h-full w-[84vw] max-w-[330px] p-2" onClick={(e) => e.stopPropagation()}>
               <Sidebar drawer onClose={() => setMenu(false)} />
             </div>
           </div>
         )}
         <CommandPalette />
-        <Toasts />
+        <Toasts phone />
+        <UpdateBanner phone />
         <FocusFinish />
       </div>
     </>
@@ -464,6 +460,7 @@ export function Layout() {
   const setGroup = useUI((s) => s.setSidebarGroup);
   const location = useLocation();
   useReminderEvents();
+  useSyncEvents();
   useAllowance();
   const [rawScene] = useSetting<string>("background.scene", "neurons");
   const [motion] = useSetting<string>("background.motion", rawScene === "still" ? "still" : "animated");

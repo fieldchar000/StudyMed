@@ -10,11 +10,21 @@ The installers aren't code-signed, so Windows SmartScreen warns the first time. 
 
 ### Android
 
-Download `StudyMed_<version>_android-arm64.apk` from the same release and open it on your phone. Android asks once to allow installing apps from your browser or Files app. The phone app keeps its own data. To move data between the laptop and the phone, use **Settings → Data & backup → Save a backup** on one and **Load a backup** on the other (the current data is kept in `backups/` first). The phone app doesn't update itself: install the newer APK over it and your data stays. Reminders arrive while the app is open or recently used.
+Download `StudyMed_<version>_android-arm64.apk` from the same release and open it on your phone. Android asks once to allow installing apps from your browser or Files app. Reminders arrive while the app is open or recently used.
+
+### Laptop ↔ phone sync
+
+**Settings → Sync** on the laptop → *Pair a phone* shows a 6-digit PIN for five minutes. On the phone, **Settings → Sync**, enter the PIN and choose whose data both keep (the other device's current data is saved in its `backups/` first). From then on, whatever you add or change on either one appears on the other whenever both are on the same Wi-Fi and StudyMed is running on the laptop (it keeps running in the tray). Changes made away from home wait on the phone and go across when you're back. Photos and attachments are copied both ways.
+
+The first time, Windows asks whether StudyMed may use the network: allow it on private networks. Nothing goes through the internet. Pairing uses SPAKE2, so the PIN can't be guessed by watching the Wi-Fi (and five wrong tries close pairing), and everything after that is encrypted with AES-256-GCM under a key only the two devices hold.
+
+How it works (`src-tauri/src/sync`): the laptop holds the data. Every change on the phone is recorded as an operation, with the ids of the rows it created. The laptop replays the phone's operations through the same code, so its triggers derive the same laurels, study logs and Grades rows, and translates the ids of rows the phone made into its own. It then sends back a copy of its database, which becomes the phone's. If both change the same thing, the change that reaches the laptop last wins. A change to something the other device deleted is skipped. Settings that belong to one device (calendar zoom, sidebar, tray) stay on that device. The vault's password can only be changed on the laptop while a phone is paired.
 
 ## Updates
 
 Installed copies check GitHub for a new release 15 seconds after launch and every 3 hours after that, including while StudyMed sits in the tray. A new version downloads in the background. A banner then counts down 20 seconds and restarts StudyMed to install it. *Not now* puts it off until the window is next closed to the tray. Settings → Updates has a manual check.
+
+The phone app does the same with the release's APK (`src-tauri/src/apk.rs`, `ApkUpdaterPlugin.kt`): it downloads it in the background, counts down, and hands it to Android's installer. The first time, Android asks to allow StudyMed to install apps and to confirm the update. On Android 12 and later, once StudyMed has updated itself, later updates install without a tap. *Not now* waits until StudyMed is next opened.
 
 Each update is signed with the project's updater key, and the app refuses one with a bad signature. Your data folder isn't touched by updates. If an update changes the database structure, a copy is saved to `backups\` first.
 
@@ -26,7 +36,15 @@ npm run release
 
 This bumps the patch version (`npm run release -- minor` or `-- 1.2.0` for others) in `tauri.conf.json`, `package.json` and `Cargo.toml`, then commits and pushes. [`.github/workflows/release.yml`](.github/workflows/release.yml) builds, tests, signs and publishes it as a GitHub Release with `latest.json`, which is what the app's updater reads. Pushing to `main` by any other route works the same way: CI releases whenever `main` has a version that hasn't been released yet. Changes pushed without a version bump are kept but not released.
 
-The private signing key lives only at `%USERPROFILE%\.tauri\studymed.key` (its password is next to it) and in the repository's Actions secrets. **Back it up.** Without it, installed copies can't accept future updates.
+CI needs these repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | What it is |
+|---|---|
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The updater key (`npx tauri signer generate -w %USERPROFILE%\.tauri\studymed.key`). Its public half goes in `tauri.conf.json` → `plugins.updater.pubkey`. |
+| `ANDROID_KEYSTORE_BASE64` | The APK signing keystore, base64-encoded. |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` | Its password and key alias. |
+
+The private keys live only on the maintainer's PC (`%USERPROFILE%\.tauri\studymed.key`, `%USERPROFILE%\.android\studymed-release.jks`) and in those secrets. **Back them up.** Without them, installed copies can't accept future updates.
 
 ## Make it yours
 

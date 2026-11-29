@@ -9,6 +9,7 @@ use tauri::State;
 
 use crate::db::Db;
 use crate::error::{AppError, AppResult};
+use crate::sync::{ops::Op, SyncState};
 
 pub type Row = Map<String, Value>;
 
@@ -265,22 +266,25 @@ pub fn insert(conn: &Connection, table: &str, values: &Row) -> AppResult<Row> {
     }
 }
 
-#[tauri::command]
-pub fn row_insert(db: State<'_, Db>, table: String, values: Row) -> AppResult<Row> {
-    let conn = db.conn()?;
-    insert(&conn, &table, &values)
+fn as_row(v: Value) -> Row {
+    match v {
+        Value::Object(m) => m,
+        _ => Row::new(),
+    }
 }
 
 #[tauri::command]
-pub fn rows_insert(db: State<'_, Db>, table: String, rows: Vec<Row>) -> AppResult<Vec<Row>> {
-    let mut conn = db.conn()?;
-    let tx = conn.transaction()?;
-    let mut out = Vec::new();
-    for r in &rows {
-        out.push(insert(&tx, &table, r)?);
-    }
-    tx.commit()?;
-    Ok(out)
+pub fn row_insert(db: State<'_, Db>, sync: State<'_, SyncState>, table: String, values: Row) -> AppResult<Row> {
+    sync.run(&db, Op::RowInsert { table, values }).map(as_row)
+}
+
+#[tauri::command]
+pub fn rows_insert(db: State<'_, Db>, sync: State<'_, SyncState>, table: String, rows: Vec<Row>) -> AppResult<Vec<Row>> {
+    let out = sync.run(&db, Op::RowsInsert { table, rows })?;
+    Ok(match out {
+        Value::Array(a) => a.into_iter().map(as_row).collect(),
+        _ => Vec::new(),
+    })
 }
 
 pub fn update(conn: &Connection, table: &str, id: i64, values: &Row) -> AppResult<Row> {
@@ -306,15 +310,17 @@ pub fn update(conn: &Connection, table: &str, id: i64, values: &Row) -> AppResul
 }
 
 #[tauri::command]
-pub fn row_update(db: State<'_, Db>, table: String, id: i64, values: Row) -> AppResult<Row> {
-    let conn = db.conn()?;
-    update(&conn, &table, id, &values)
+pub fn row_update(db: State<'_, Db>, sync: State<'_, SyncState>, table: String, id: i64, values: Row) -> AppResult<Row> {
+    sync.run(&db, Op::RowUpdate { table, id, values }).map(as_row)
 }
 
 #[tauri::command]
-pub fn row_delete(db: State<'_, Db>, table: String, id: i64) -> AppResult<()> {
-    let conn = db.conn()?;
-    check_table(&table)?;
+pub fn row_delete(db: State<'_, Db>, sync: State<'_, SyncState>, table: String, id: i64) -> AppResult<()> {
+    sync.run(&db, Op::RowDelete { table, id }).map(|_| ())
+}
+
+pub fn delete(conn: &Connection, table: &str, id: i64) -> AppResult<()> {
+    check_table(table)?;
     conn.execute(&format!("DELETE FROM {table} WHERE id = ?"), [id])?;
     // Custom property values belong to "<table>" or "<table>:<sub>" databases.
     conn.execute(
@@ -326,8 +332,11 @@ pub fn row_delete(db: State<'_, Db>, table: String, id: i64) -> AppResult<()> {
 
 /// Set (or clear, with null) one custom property value.
 #[tauri::command]
-pub fn db_value_set(db: State<'_, Db>, database: String, row_id: i64, prop_id: i64, value: Value) -> AppResult<()> {
-    let conn = db.conn()?;
+pub fn db_value_set(db: State<'_, Db>, sync: State<'_, SyncState>, database: String, row_id: i64, prop_id: i64, value: Value) -> AppResult<()> {
+    sync.run(&db, Op::DbValueSet { database, row_id, prop_id, value }).map(|_| ())
+}
+
+pub fn set_db_value(conn: &Connection, database: &str, row_id: i64, prop_id: i64, value: &Value) -> AppResult<()> {
     let empty = value.is_null()
         || value.as_str().is_some_and(|s| s.is_empty())
         || value.as_array().is_some_and(|a| a.is_empty());
@@ -340,7 +349,7 @@ pub fn db_value_set(db: State<'_, Db>, database: String, row_id: i64, prop_id: i
         conn.execute(
             "INSERT INTO db_values(db, row_id, prop_id, value) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(db, row_id, prop_id) DO UPDATE SET value = excluded.value",
-            rusqlite::params![database, row_id, prop_id, serde_json::to_string(&value)?],
+            rusqlite::params![database, row_id, prop_id, serde_json::to_string(value)?],
         )?;
     }
     Ok(())
@@ -348,36 +357,41 @@ pub fn db_value_set(db: State<'_, Db>, database: String, row_id: i64, prop_id: i
 
 /// Delete rows matching an equality filter (used for composite-key tables like habit_checks).
 #[tauri::command]
-pub fn rows_delete_where(db: State<'_, Db>, table: String, filter: Row) -> AppResult<usize> {
+pub fn rows_delete_where(db: State<'_, Db>, sync: State<'_, SyncState>, table: String, filter: Row) -> AppResult<usize> {
+    let n = sync.run(&db, Op::RowsDeleteWhere { table, filter })?;
+    Ok(n.as_u64().unwrap_or(0) as usize)
+}
+
+pub fn delete_where(conn: &Connection, table: &str, filter: &Row) -> AppResult<usize> {
     if filter.is_empty() {
         return Err(AppError::msg("refusing to delete without a filter"));
     }
-    let conn = db.conn()?;
-    let cols = columns(&conn, &table)?;
-    let (w, params) = build_where(&cols, Some(&filter))?;
+    let cols = columns(conn, table)?;
+    let (w, params) = build_where(&cols, Some(filter))?;
     Ok(conn.execute(&format!("DELETE FROM {table}{w}"), params_from_iter(params))?)
 }
 
 /// Reorder: set `position` = index for the given ids.
 #[tauri::command]
-pub fn rows_reorder(db: State<'_, Db>, table: String, ids: Vec<i64>) -> AppResult<()> {
-    let mut conn = db.conn()?;
-    let cols = columns(&conn, &table)?;
+pub fn rows_reorder(db: State<'_, Db>, sync: State<'_, SyncState>, table: String, ids: Vec<i64>) -> AppResult<()> {
+    sync.run(&db, Op::RowsReorder { table, ids }).map(|_| ())
+}
+
+pub fn reorder(conn: &Connection, table: &str, ids: &[i64]) -> AppResult<()> {
+    let cols = columns(conn, table)?;
     check_col(&cols, "position")?;
-    let tx = conn.transaction()?;
     for (i, id) in ids.iter().enumerate() {
-        tx.execute(
+        conn.execute(
             &format!("UPDATE {table} SET position = ?1 WHERE id = ?2"),
             rusqlite::params![i as i64, id],
         )?;
     }
-    tx.commit()?;
     Ok(())
 }
 
 // ---- Many-to-many links ----------------------------------------------------
 
-const LINKS: &[(&str, &str, &str)] = &[
+pub const LINKS: &[(&str, &str, &str)] = &[
     ("note_exam_links", "note_id", "exam_id"),
     ("note_homework_links", "note_id", "homework_id"),
     ("homework_exam_links", "homework_id", "exam_id"),
@@ -389,11 +403,16 @@ const LINKS: &[(&str, &str, &str)] = &[
 #[tauri::command]
 pub fn links_set(
     db: State<'_, Db>,
+    sync: State<'_, SyncState>,
     table: String,
     col: String,
     id: i64,
     other_ids: Vec<i64>,
 ) -> AppResult<()> {
+    sync.run(&db, Op::LinksSet { table, col, id, other_ids }).map(|_| ())
+}
+
+pub fn set_links(conn: &Connection, table: &str, col: &str, id: i64, other_ids: &[i64]) -> AppResult<()> {
     let (_, a, b) = LINKS
         .iter()
         .find(|(t, _, _)| *t == table)
@@ -405,16 +424,13 @@ pub fn links_set(
     } else {
         return Err(AppError::msg("unknown link column"));
     };
-    let mut conn = db.conn()?;
-    let tx = conn.transaction()?;
-    tx.execute(&format!("DELETE FROM {table} WHERE {col} = ?"), [id])?;
+    conn.execute(&format!("DELETE FROM {table} WHERE {col} = ?"), [id])?;
     for o in other_ids {
-        tx.execute(
+        conn.execute(
             &format!("INSERT OR IGNORE INTO {table} ({col}, {other}) VALUES (?1, ?2)"),
-            [id, o],
+            [id, *o],
         )?;
     }
-    tx.commit()?;
     Ok(())
 }
 
@@ -437,13 +453,17 @@ pub fn entity_tags_list(db: State<'_, Db>, entity_type: String, scope: String) -
 #[tauri::command]
 pub fn entity_tags_set(
     db: State<'_, Db>,
+    sync: State<'_, SyncState>,
     entity_type: String,
     entity_id: i64,
     scope: String,
     names: Vec<String>,
 ) -> AppResult<()> {
-    let mut conn = db.conn()?;
-    let tx = conn.transaction()?;
+    sync.run(&db, Op::EntityTagsSet { entity_type, entity_id, scope, names }).map(|_| ())
+}
+
+pub fn set_entity_tags(conn: &Connection, entity_type: &str, entity_id: i64, scope: &str, names: &[String]) -> AppResult<()> {
+    let tx = conn;
     tx.execute(
         "DELETE FROM entity_tags WHERE entity_type = ?1 AND entity_id = ?2
          AND tag_id IN (SELECT id FROM tags WHERE scope = ?3)",
@@ -464,7 +484,6 @@ pub fn entity_tags_set(
             rusqlite::params![tag_id, entity_type, entity_id],
         )?;
     }
-    tx.commit()?;
     Ok(())
 }
 

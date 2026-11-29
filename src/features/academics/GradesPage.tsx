@@ -126,7 +126,7 @@ function ModuleGrade({ module: m, cut, onEdit }: { module: Row; cut: Record<stri
 
       <div className="space-y-4 px-5 pt-4 pb-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p className="min-w-0 flex-1 text-sm">{verdict}</p>
+          <p className="min-w-0 basis-full text-sm md:basis-auto md:flex-1">{verdict}</p>
           <label className="flex items-center gap-1.5 text-xs text-muted">
             Aim
             <Select className="!h-8 !w-20" value={String(m.target_grade ?? "")} placeholder="–" options={TARGETS} onChange={(e) => mutate(db.update("modules", m.id, { target_grade: e.target.value || null }))} />

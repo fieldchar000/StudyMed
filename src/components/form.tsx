@@ -1,5 +1,6 @@
 // The add/edit sheet used across the app: live preview on the left, a soft form on the right.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { isMobile } from "../lib/platform";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Bell, Camera, ChevronDown, Gift, Link2, Paperclip, Plus, Tag, X } from "lucide-react";
@@ -363,16 +364,33 @@ function Sheet({
   );
 
   return createPortal(
-    <div className="anim-fade fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-6 backdrop-blur-[3px]" onMouseDown={() => !dirty.current && onClose()}>
+    <div className="anim-fade fixed inset-0 z-50 flex items-stretch justify-center bg-black/20 backdrop-blur-[3px] md:items-center md:p-6" onMouseDown={() => !dirty.current && onClose()}>
       <div
         role="dialog"
         aria-modal
         aria-label={title}
         onMouseDown={(e) => e.stopPropagation()}
-        className="glass anim-pop flex h-[min(690px,90vh)] w-full max-w-[900px] overflow-hidden rounded-[22px] bg-surface-solid"
+        className="glass anim-pop flex h-[100dvh] w-full flex-col overflow-hidden bg-surface-solid md:h-[min(690px,90vh)] md:max-w-[900px] md:flex-row md:rounded-[22px]"
       >
+        {/* Phones: a slim coloured header instead of the preview panel. */}
+        <header
+          className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-3 md:hidden"
+          style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${tint} 55%, var(--surface-solid)), color-mix(in srgb, ${tint} 14%, var(--surface-solid)))` }}
+        >
+          {image ? (
+            <button type="button" onClick={pickImage} title="Choose a photo" className={cx("relative h-12 w-12 shrink-0 overflow-hidden bg-surface-solid/70 shadow", image.round ? "rounded-full" : "rounded-xl")}>
+              {values[image.key] ? <LocalImage path={values[image.key]} className="h-full w-full object-cover" /> : <Camera size={18} className="absolute inset-0 m-auto opacity-70" />}
+            </button>
+          ) : (
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-solid/70 shadow">
+              <Icon size={20} className="opacity-80" />
+            </span>
+          )}
+          <span className="min-w-0 flex-1 truncate text-[11px] font-semibold tracking-widest uppercase opacity-70">{title}</span>
+          <IconButton icon={X} label="Close" onClick={onClose} />
+        </header>
         <aside
-          className="flex w-[290px] shrink-0 flex-col p-7 transition-[background] duration-500"
+          className="hidden w-[290px] shrink-0 flex-col p-7 transition-[background] duration-500 md:flex"
           style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${tint} 55%, var(--surface-solid)), color-mix(in srgb, ${tint} 14%, var(--surface-solid)))` }}
         >
           <span className="text-[11px] font-semibold tracking-widest uppercase opacity-70">{title}</span>
@@ -403,11 +421,11 @@ function Sheet({
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="flex justify-end px-4 pt-4">
+          <div className="hidden justify-end px-4 pt-4 md:flex">
             <IconButton icon={X} label="Close" onClick={onClose} />
           </div>
           <form
-            className="flex-1 space-y-5 overflow-y-auto px-8 pb-5"
+            className="flex-1 space-y-5 overflow-y-auto px-4 pt-4 pb-5 md:px-8 md:pt-0"
             onSubmit={(e) => {
               e.preventDefault();
               void save();
@@ -419,7 +437,7 @@ function Sheet({
           >
             {hero && (
               <input
-                autoFocus
+                autoFocus={!isMobile}
                 value={values[hero.key] ?? ""}
                 onChange={(e) => set(hero.key, e.target.value)}
                 placeholder={hero.placeholder ?? hero.label}
@@ -485,7 +503,7 @@ function Sheet({
             </div>
             <button type="submit" hidden />
           </form>
-          <div className="flex items-center gap-2 border-t border-line px-8 py-4">
+          <div className="flex items-center gap-2 border-t border-line px-4 py-3 md:px-8 md:py-4">
             {id != null && deletable && <ConfirmDelete onConfirm={remove} />}
             <Button variant="ghost" className="ml-auto" onClick={onClose}>
               Cancel

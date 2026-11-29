@@ -24,6 +24,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0014_class_changes_exam_grades.sql"),
     include_str!("../migrations/0015_focus_todo.sql"),
     include_str!("../migrations/0016_no_garden_decor.sql"),
+    include_str!("../migrations/0017_sync.sql"),
 ];
 
 pub struct Db(Mutex<Connection>);
