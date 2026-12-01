@@ -80,7 +80,7 @@ try {
 const jni = "src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a";
 mkdirSync(jni, { recursive: true });
 copyFileSync("src-tauri/target/aarch64-linux-android/release/libstudymed_lib.so", join(jni, "libstudymed_lib.so"));
-sh(`${process.platform === "win32" ? "gradlew.bat" : "./gradlew"} assembleArm64Release -x rustBuildArm64Release --console=plain`, {
+sh(`${process.platform === "win32" ? ".\gradlew.bat" : "./gradlew"} assembleArm64Release -x rustBuildArm64Release --console=plain`, {
   cwd: "src-tauri/gen/android",
 });
 const apkDir = "src-tauri/gen/android/app/build/outputs/apk/arm64/release";
