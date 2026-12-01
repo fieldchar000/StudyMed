@@ -1,5 +1,7 @@
 # StudyMed
 
+*Originally created by [ngjosien](https://github.com/ngjosien/StudyMed); continued here with their permission.*
+
 A local-first Windows desktop app: a unified calendar, a personal life organiser, and a relational academic workspace. Everything is stored on this PC in SQLite — no account, no cloud.
 
 ## Install
@@ -34,17 +36,16 @@ Each update is signed with the project's updater key, and the app refuses one wi
 npm run release
 ```
 
-This bumps the patch version (`npm run release -- minor` or `-- 1.2.0` for others) in `tauri.conf.json`, `package.json` and `Cargo.toml`, then commits and pushes. [`.github/workflows/release.yml`](.github/workflows/release.yml) builds, tests, signs and publishes it as a GitHub Release with `latest.json`, which is what the app's updater reads. Pushing to `main` by any other route works the same way: CI releases whenever `main` has a version that hasn't been released yet. Changes pushed without a version bump are kept but not released.
+This bumps the patch version (`npm run release -- minor` or `-- 1.2.0` for others) in `tauri.conf.json`, `package.json` and `Cargo.toml`, commits and pushes, then runs [`scripts/publish.mjs`](scripts/publish.mjs) (`npm run publish-release` on its own): it runs the tests, builds and signs the Windows installer and the Android APK on this PC, and publishes them as a GitHub Release with `latest.json`, which is what the desktop app's updater reads. It needs the GitHub CLI (`gh`) signed in to the repository's owner. Changes pushed without a release are kept but not released.
 
-CI needs these repository secrets (Settings → Secrets and variables → Actions):
+The signing keys live only on the maintainer's PC and are never committed:
 
-| Secret | What it is |
+| File | What it signs |
 |---|---|
-| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The updater key (`npx tauri signer generate -w %USERPROFILE%\.tauri\studymed.key`). Its public half goes in `tauri.conf.json` → `plugins.updater.pubkey`. |
-| `ANDROID_KEYSTORE_BASE64` | The APK signing keystore, base64-encoded. |
-| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` | Its password and key alias. |
+| `%USERPROFILE%\.tauri\studymed.key` (password in `studymed.key.password`) | Windows updates. Its public half is `plugins.updater.pubkey` in `tauri.conf.json`. |
+| `%USERPROFILE%\.android\studymed-release.jks` (password in `studymed-release.jks.password`), used through `src-tauri\gen\android\keystore.properties` | The Android APK. |
 
-The private keys live only on the maintainer's PC (`%USERPROFILE%\.tauri\studymed.key`, `%USERPROFILE%\.android\studymed-release.jks`) and in those secrets. **Back them up.** Without them, installed copies can't accept future updates.
+**Back them up** (copy both files and their password files somewhere safe). Without them, installed copies can't accept future updates.
 
 ## Make it yours
 

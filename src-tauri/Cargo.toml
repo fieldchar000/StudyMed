@@ -1,6 +1,6 @@
 [package]
 name = "studymed"
-version = "0.9.5"
+version = "1.0.0"
 description = "StudyMed — local-first life organizer and academic workspace"
 edition = "2021"
 

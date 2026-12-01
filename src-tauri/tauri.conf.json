@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "StudyMed",
-  "version": "0.9.5",
+  "version": "1.0.0",
   "identifier": "com.studymed.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -56,7 +56,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI2RDAxRkFBN0YwQTU1MEYKUldRUFZRcC9xaC9RSmh4Z200azBiODQ5dU9uU3pUcDArZGZYVVd2YzJPaVEzQkhwNXNlRUdBNDEK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE4MUYwMUFGRUI2NUI4QzEKUldUQnVHWHJyd0VmcUd4NTRseWRvMWo4amd0Tm1yemtHMW0rSXVDcUV5MWJDYVFGdkd3cEk2a28K",
       "endpoints": [
         "https://github.com/fieldchar000/StudyMed/releases/latest/download/latest.json"
       ],
